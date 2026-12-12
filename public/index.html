@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Make Your Own Polaroid</title>
+  <link rel="stylesheet" href="styles.css">
+  <style id="pageSize">@page { size: A4; margin: 0; }</style>
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">POLAROID</span>
+    <button id="themeBtn" class="theme-btn" aria-pressed="false" aria-label="Toggle dark mode">☾</button>
+  </header>
+
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <main id="landing" class="screen landing">
+    <div class="stars-deco" aria-hidden="true">
+      <span class="s1">★</span>
+      <span class="s2">★</span>
+    </div>
+    <h1>MAKE YOUR<br>OWN POLAROID!</h1>
+    <button id="startBtn" class="btn">START</button>
+  </main>
+
+  <main id="studio" class="screen studio" hidden>
+    <section class="info">
+      <div id="stars" class="stars" aria-hidden="true"></div>
+      <h2 id="title"></h2>
+      <p id="text"></p>
+
+      <div id="cameraPanel" class="camera" hidden>
+        <div class="video-wrap">
+          <video id="video" autoplay playsinline muted></video>
+          <div id="countdown" class="countdown" hidden></div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="activateBtn" class="btn">TAKE PHOTOS</button>
+        <button id="shootBtn" class="btn primary" hidden>SNAP</button>
+        <button id="remakeBtn" class="btn" hidden>REMAKE</button>
+        <button id="shareBtn" class="btn" hidden>SHARE THE LINK</button>
+        <button id="finishBtn" class="btn primary" hidden>FINISH</button>
+      </div>
+    </section>
+
+    <section class="strip-panel">
+      <canvas id="strip" width="1200" height="3600" aria-label="Photo strip"></canvas>
+
+      <div id="finalBar" class="final" hidden>
+        <div class="actions">
+          <button id="modifyBtn" class="btn" aria-pressed="false">MODIFY</button>
+          <button id="printBtn" class="btn">PRINT IT</button>
+          <button id="saveBtn" class="btn">SAVE IT</button>
+          <select id="paper" aria-label="Paper size">
+            <option value="a4">A4</option>
+            <option value="letter">Letter</option>
+          </select>
+        </div>
+        <div id="editTools" class="edit-tools" hidden>
+          <div class="tool">
+            <span>FRAME COLOUR</span>
+            <div id="frameSwatches" class="swatches"></div>
+          </div>
+          <div class="tool">
+            <span>DRAW</span>
+            <div id="penSwatches" class="swatches"></div>
+          </div>
+          <div class="actions">
+            <button id="undoBtn" class="btn">UNDO</button>
+            <button id="doneEditBtn" class="btn primary">DONE</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="printSheet"><img id="printImg" alt=""></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
