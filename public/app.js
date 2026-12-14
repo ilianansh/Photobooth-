@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const POSES = 3;
+  const POSES = 4;
   const S = 24; // Canvas pixels per millimetre of the print.
   const PEN_WIDTH = 16;
   const FRAME_COLORS = ['#f5f1e8', '#ffffff', '#111111', '#f7b6c8', '#b8e0c8', '#bcd4f5'];
@@ -10,6 +10,7 @@
   const $ = (sel) => document.querySelector(sel);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const clamp = (v) => Math.min(1, Math.max(0, v));
+  const slots = (value) => ({ host: Array(POSES).fill(value), guest: Array(POSES).fill(value) });
 
   const el = {
     landing: $('#landing'),
@@ -20,9 +21,13 @@
     text: $('#text'),
     cameraPanel: $('#cameraPanel'),
     video: $('#video'),
+    photoPreview: $('#photoPreview'),
+    reviewHint: $('#reviewHint'),
     countdown: $('#countdown'),
     activateBtn: $('#activateBtn'),
     shootBtn: $('#shootBtn'),
+    keepBtn: $('#keepBtn'),
+    retakeBtn: $('#retakeBtn'),
     remakeBtn: $('#remakeBtn'),
     shareBtn: $('#shareBtn'),
     finishBtn: $('#finishBtn'),
@@ -53,13 +58,15 @@
     frameColor: FRAME_COLORS[0],
     finished: false,
     guestJoined: false,
-    versions: { host: [0, 0, 0], guest: [0, 0, 0] },
-    loaded: { host: [-1, -1, -1], guest: [-1, -1, -1] },
-    bitmaps: { host: [null, null, null], guest: [null, null, null] },
+    versions: slots(0),
+    loaded: slots(-1),
+    bitmaps: slots(null),
     strokes: [],
     ws: null,
     stream: null,
     shooting: false,
+    pendingPhoto: null,
+    savingPhoto: false,
     modify: false,
     penColor: PEN_COLORS[0],
   };
@@ -133,13 +140,15 @@
 
   function renderUI() {
     if (!app.id) return;
-    const mine = app.versions[app.role] || [0, 0, 0];
+    const mine = app.versions[app.role] || [];
     const myCount = mine.filter(Boolean).length;
     const done = myCount === POSES;
     const isHost = app.role === 'host';
     const hostDone = app.versions.host.every(Boolean);
     const guestDone = app.versions.guest.every(Boolean);
     const cam = !!app.stream;
+    const reviewing = !!app.pendingPhoto;
+    const busy = app.shooting || reviewing;
 
     const copy = copyFor(done, hostDone, guestDone);
     el.stars.textContent = '★'.repeat(copy.stars);
@@ -148,12 +157,18 @@
 
     el.studio.classList.toggle('finished', app.finished);
     el.cameraPanel.hidden = app.finished || !cam;
+    el.video.hidden = reviewing;
+    el.photoPreview.hidden = !reviewing;
+    el.reviewHint.hidden = app.finished || !reviewing;
     el.finalBar.hidden = !app.finished;
     el.activateBtn.hidden = app.finished || cam || done;
-    el.shootBtn.hidden = app.finished || !cam || done;
-    el.remakeBtn.hidden = app.finished || myCount === 0;
-    el.shareBtn.hidden = app.finished || !isHost || !done;
-    el.finishBtn.hidden = app.finished || isHost || !done;
+    el.shootBtn.hidden = app.finished || !cam || done || reviewing;
+    el.shootBtn.disabled = app.shooting;
+    el.keepBtn.hidden = el.retakeBtn.hidden = app.finished || !reviewing;
+    el.keepBtn.disabled = el.retakeBtn.disabled = app.savingPhoto;
+    el.remakeBtn.hidden = app.finished || busy || myCount === 0;
+    el.shareBtn.hidden = app.finished || busy || !isHost || !done;
+    el.finishBtn.hidden = app.finished || busy || isHost || !done;
     el.finishBtn.disabled = !hostDone;
     renderEditTools();
   }
@@ -286,7 +301,7 @@
   async function uploadPhoto(idx, blob) {
     const res = await fetch(`/api/sessions/${app.id}/photos/${idx}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'image/jpeg', 'X-Token': app.token },
+      headers: { 'Content-Type': 'image/jpeg', 'X-Token': app.token, 'X-Photo-Approved': 'true' },
       body: blob,
     });
     if (!res.ok) {
@@ -349,6 +364,7 @@
   }
 
   function stopCamera() {
+    discardPreview();
     if (app.stream) app.stream.getTracks().forEach((t) => t.stop());
     app.stream = null;
     el.video.srcObject = null;
@@ -431,7 +447,7 @@
     app.role = init.role;
     if (init.inviteToken) app.inviteToken = init.inviteToken;
     app.strokes = init.strokes;
-    app.loaded = { host: [-1, -1, -1], guest: [-1, -1, -1] };
+    app.loaded = slots(-1);
     applyState(init.state);
   }
 
@@ -494,12 +510,13 @@
   }
 
   async function onShoot() {
-    if (app.shooting || !app.stream) return;
+    if (app.shooting || app.pendingPhoto || app.finished || !app.stream) return;
     const idx = app.versions[app.role].findIndex((v) => !v);
     if (idx < 0) return;
 
     app.shooting = true;
-    el.shootBtn.disabled = true;
+    setError('');
+    renderUI();
     try {
       for (let n = 3; n > 0; n--) {
         el.countdown.textContent = n;
@@ -508,16 +525,50 @@
       }
       el.countdown.hidden = true;
       const blob = await captureFrame();
-      await uploadPhoto(idx, blob);
+      if (app.stream && !app.finished) {
+        const url = URL.createObjectURL(blob);
+        app.pendingPhoto = { idx, blob, url };
+        el.photoPreview.src = url;
+      }
     } catch (err) {
       setError(err.message);
     } finally {
       el.countdown.hidden = true;
       app.shooting = false;
-      el.shootBtn.disabled = false;
+      renderUI();
+      if (app.pendingPhoto) el.keepBtn.focus();
     }
-    // Webcam stops as soon as this side is complete.
-    if (app.versions[app.role].every(Boolean)) stopCamera();
+  }
+
+  function discardPreview() {
+    if (!app.pendingPhoto) return;
+    URL.revokeObjectURL(app.pendingPhoto.url);
+    app.pendingPhoto = null;
+    el.photoPreview.removeAttribute('src');
+  }
+
+  async function onKeepPhoto() {
+    if (!app.pendingPhoto || app.savingPhoto || app.finished) return;
+    const { idx, blob } = app.pendingPhoto;
+    app.savingPhoto = true;
+    setError('');
+    renderUI();
+    try {
+      await uploadPhoto(idx, blob);
+      discardPreview();
+      if (app.versions[app.role].every(Boolean)) stopCamera();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      app.savingPhoto = false;
+      renderUI();
+    }
+  }
+
+  function onRetakePhoto() {
+    if (!app.pendingPhoto || app.savingPhoto) return;
+    discardPreview();
+    return onShoot();
   }
 
   async function onRemake() {
@@ -646,6 +697,8 @@
     el.startBtn.onclick = onStart;
     el.activateBtn.onclick = () => startCamera();
     el.shootBtn.onclick = onShoot;
+    el.keepBtn.onclick = onKeepPhoto;
+    el.retakeBtn.onclick = onRetakePhoto;
     el.remakeBtn.onclick = onRemake;
     el.shareBtn.onclick = onShare;
     el.finishBtn.onclick = onFinish;

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Make Your Own Polaroid</title>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=4">
   <style id="pageSize">@page { size: A4; margin: 0; }</style>
 </head>
 <body>
@@ -33,13 +33,17 @@
       <div id="cameraPanel" class="camera" hidden>
         <div class="video-wrap">
           <video id="video" autoplay playsinline muted></video>
+          <img id="photoPreview" alt="Your photo preview" hidden>
           <div id="countdown" class="countdown" hidden></div>
         </div>
       </div>
 
+      <p id="reviewHint" role="status" hidden>Only you can see this preview.</p>
       <div class="actions">
         <button id="activateBtn" class="btn">TAKE PHOTOS</button>
         <button id="shootBtn" class="btn primary" hidden>SNAP</button>
+        <button id="keepBtn" class="btn primary" hidden>KEEP PHOTO</button>
+        <button id="retakeBtn" class="btn" hidden>RETAKE</button>
         <button id="remakeBtn" class="btn" hidden>REMAKE</button>
         <button id="shareBtn" class="btn" hidden>SHARE THE LINK</button>
         <button id="finishBtn" class="btn primary" hidden>FINISH</button>
@@ -47,7 +51,7 @@
     </section>
 
     <section class="strip-panel">
-      <canvas id="strip" width="3120" height="3600" aria-label="Photo strip"></canvas>
+      <canvas id="strip" width="2304" height="3600" aria-label="Photo strip"></canvas>
 
       <div id="finalBar" class="final" hidden>
         <div class="actions">
@@ -79,6 +83,6 @@
 
   <div id="printSheet"><img id="printImg" alt=""></div>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=4"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@ const express = require('express');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
-const POSES = 3;
+const POSES = 4;
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_SESSIONS = 5000;
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
@@ -86,8 +86,8 @@ app.post('/api/sessions', (req, res) => {
     guestJoined: false,
     frameColor: '#f5f1e8',
     finished: false,
-    photos: { host: [null, null, null], guest: [null, null, null] },
-    versions: { host: [0, 0, 0], guest: [0, 0, 0] },
+    photos: { host: Array(POSES).fill(null), guest: Array(POSES).fill(null) },
+    versions: { host: Array(POSES).fill(0), guest: Array(POSES).fill(0) },
     strokes: [],
     lastActive: Date.now(),
   };
@@ -109,6 +109,7 @@ app.post(
     const i = Number(req.params.index);
     if (!Number.isInteger(i) || i < 0 || i >= POSES) return res.sendStatus(400);
     if (s.finished) return res.status(409).json({ error: 'finished' });
+    if (req.get('x-photo-approved') !== 'true') return res.sendStatus(412);
 
     const buf = req.body;
     if (!Buffer.isBuffer(buf) || buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) {
@@ -231,8 +232,8 @@ wss.on('connection', (ws) => {
 
       case 'remake': {
         if (s.finished) return send(ws, { type: 'error', message: 'The strip is already finished.' });
-        s.photos[role] = [null, null, null];
-        s.versions[role] = [0, 0, 0];
+        s.photos[role].fill(null);
+        s.versions[role].fill(0);
         return broadcast(s, { type: 'state', state: publicState(s) });
       }
 
@@ -242,7 +243,7 @@ wss.on('connection', (ws) => {
         }
         if (s.finished) return;
         if (!s.versions.host.every(Boolean) || !s.versions.guest.every(Boolean)) {
-          return send(ws, { type: 'error', message: 'Both sides need three photos before you finish.' });
+          return send(ws, { type: 'error', message: `Both sides need ${POSES} photos before you finish.` });
         }
         s.finished = true;
         return broadcast(s, { type: 'state', state: publicState(s) });
