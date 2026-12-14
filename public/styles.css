@@ -104,6 +104,12 @@ body { min-height: 100vh; }
   letter-spacing: 0.01em;
 }
 
+.landing .byline {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .stars-deco span {
   position: absolute;
   font-size: 26px;
