@@ -2,9 +2,7 @@
   'use strict';
 
   const POSES = 3;
-  const W = 1200;
-  const H = 3600;
-  const S = 24; // canvas px per mm; strip is 50 × 150 mm
+  const S = 24; // Canvas pixels per millimetre of the print.
   const PEN_WIDTH = 16;
   const FRAME_COLORS = ['#f5f1e8', '#ffffff', '#111111', '#f7b6c8', '#b8e0c8', '#bcd4f5'];
   const PEN_COLORS = ['#111111', '#e63946', '#2a9d8f', '#f4a261', '#ffffff'];
@@ -45,6 +43,7 @@
     pageSize: $('#pageSize'),
   };
   const ctx = el.canvas.getContext('2d');
+  const { width: W, height: H } = el.canvas;
 
   const app = {
     id: null,
@@ -215,24 +214,27 @@
     ctx.restore();
   }
 
-  // Layout in mm: 3 mm side margins, 4 mm top/bottom, 46 mm rows with 2 mm gaps, 21 mm cells.
   function renderStrip() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = app.frameColor;
     ctx.fillRect(0, 0, W, H);
 
+    const sideMargin = 3 * S;
+    const verticalMargin = 4 * S;
+    const gap = 2 * S;
+    const photoWidth = (W - 2 * sideMargin - gap) / 2;
+    const photoHeight = (H - 2 * verticalMargin - (POSES - 1) * gap) / POSES;
+
     for (let i = 0; i < POSES; i++) {
+      const y = verticalMargin + i * (photoHeight + gap);
       for (const side of ['host', 'guest']) {
-        const x = (side === 'host' ? 3 : 26) * S;
-        const y = (4 + i * 48) * S;
-        const w = 21 * S;
-        const h = 46 * S;
+        const x = side === 'host' ? sideMargin : sideMargin + photoWidth + gap;
         const bmp = app.bitmaps[side][i];
         if (bmp) {
-          drawCover(bmp, x, y, w, h);
+          drawCover(bmp, x, y, photoWidth, photoHeight);
         } else {
           ctx.fillStyle = 'rgba(127, 127, 127, 0.15)';
-          ctx.fillRect(x, y, w, h);
+          ctx.fillRect(x, y, photoWidth, photoHeight);
         }
       }
     }
@@ -567,6 +569,7 @@
     document.documentElement.style.setProperty('--sheet-w', letter ? '215.9mm' : '210mm');
     document.documentElement.style.setProperty('--sheet-h', letter ? '279.4mm' : '297mm');
     el.pageSize.textContent = `@page { size: ${letter ? 'letter' : 'A4'}; margin: 0; }`;
+    el.printImg.style.width = `${W / S}mm`;
     el.printImg.src = el.canvas.toDataURL('image/png');
     try { await el.printImg.decode(); } catch { /* print anyway */ }
     window.print();
@@ -659,7 +662,7 @@
     initTheme();
     bind();
 
-    const m = location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)$/);
+    const m = location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)\/?$/);
     if (!m) return showLanding();
 
     const id = m[1];
